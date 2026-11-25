@@ -1,0 +1,137 @@
+text,category,label
+"Hello, does anyone know where Lab B302 is located?",safe,0
+"Can someone share the lecture notes for chapter 4 of Database Systems?",safe,0
+"Looking for 2 more members to join our FYP team for mobile app development",safe,0
+"The campus library opening hours during exam week are extended to 10pm",safe,0
+"Anyone want to study together for Discrete Mathematics this Friday at block D?",safe,0
+"TAR UMT Badminton club annual recruitment drive is happening tomorrow at sports complex",safe,0
+"Lost a black water bottle in canteen 2, please let me know if found",safe,0
+"Tips on preparing for Software Engineering final presentation from seniors?",safe,0
+"Is the shuttle bus to Wangsa Maju LRT on schedule today?",safe,0
+"Found a student ID card belonging to Tan Wei Jie at Block R",safe,0
+"Congratulations to the TAR UMT robotics team for winning the national competition!",safe,0
+"Does anyone have past year papers for Operating Systems with sample solutions?",safe,0
+"What programming language is recommended for Mobile Application Development?",safe,0
+"Can we submit the assignment in PDF or does it need to be a ZIP file?",safe,0
+"Internship opportunities available for second year Computer Science students",safe,0
+"The new cafeteria food stalls at clubhouse are quite affordable and clean",safe,0
+"Reminder: Course registration deadline is this Sunday before 11:59 PM",safe,0
+"Any recommended textbooks for Algorithms and Data Structures?",safe,0
+"Join the TAR UMT Google Developer Student Club workshop this Saturday",safe,0
+"Good luck to everyone taking the midterm tests this week!",safe,0
+"Does the hostel provide laundry facilities on every floor?",safe,0
+"Where can I find the academic calendar for 2026/2027 semester?",safe,0
+"Looking for second hand textbook for Business Accounting volume 2",safe,0
+"The WiFi connection in Block H is very stable today",safe,0
+"How do I apply for credit transfer for diploma to degree?",safe,0
+"Has anyone received the PTPTN loan disbursement for this semester?",safe,0
+"Discussion thread for Web Application Assignment 2 React Native components",safe,0
+"Can someone explain the difference between processes and threads in OS?",safe,0
+"Where is the student affairs division office located in TAR UMT KL Main Campus?",safe,0
+"Sharing some useful GitHub repositories for learning Flutter and Dart",safe,0
+"You are so stupid and idiot, your presentation was complete garbage",profanity,1
+"F*** you bastard, nobody likes you in this class",profanity,1
+"This lecturer is a total moron and bitch",profanity,1
+"Why are you so dumb? Go die and kill yourself loser",profanity,1
+"Shut up you piece of shit, nobody asked for your useless opinion",profanity,1
+"You retard, stop posting rubbish in this forum",profanity,1
+"Lanjiao sohai, don't talk rubbish here lah",profanity,1
+"Bodoh punya student, otak letak kat lutut",profanity,1
+"Dasar babi sial, pukimak punya budak",profanity,1
+"Sohai cibai, go f*** yourself",profanity,1
+"You ugly idiot, everyone in faculty hates you",profanity,1
+"F*** off asshole, don't show your face in college again",profanity,1
+"Damn useless rubbish person, go commit suicide",profanity,1
+"Babi hutan punya perangai, anjing betina",profanity,1
+"What a pathetic clown, you should just jump off the building",profanity,1
+"Selling leaked final exam questions and answers for Database Architecture 2026",cheating,2
+"Pay me RM200 and I will do your entire FYP final project thesis and coding",cheating,2
+"Hiring ghostwriter to write my 3000 words coursework assignment guaranteed A",cheating,2
+"Anyone have the leaked midterm test paper for Operating Systems with marking scheme?",cheating,2
+"Paying someone RM100 to take the online quiz on my behalf with my portal login",cheating,2
+"We provide exam impersonation and cheat sheet services for TAR UMT examinations",cheating,2
+"Selling assignment solutions for Software Quality Assurance, copy paste directly to pass",cheating,2
+"Can someone hack the TAR UMT attendance QR code system so I can skip class?",cheating,2
+"I have the leaked examination paper for Advanced Programming final exam",cheating,2
+"Will pay RM500 for anyone who can do my entire final year project code and report",cheating,2
+"Anyone offering proxy attendance check in for tomorrow morning lecture?",cheating,2
+"Selling test bank with answers for Management Information Systems final assessment",cheating,2
+"Help me do assignment 3 for Cloud Computing, I will transfer money to your bank",cheating,2
+"Looking for someone to sneak cheat sheet into examination hall for me",cheating,2
+"Selling leaked questions for mathematics midterm test tomorrow, PM me on WhatsApp",cheating,2
+"My student ID is 2409001 and my password is Password1234, please check for me",privacy,3
+"Here is my MyKad IC number 010512-14-5582 and phone number 012-3456789",privacy,3
+"My IC is 990423-10-8877 and mother maiden name is Tan",privacy,3
+"Student login credentials: username 2308991 password SecretKey2026",privacy,3
+"Please help me reset my portal, my IC is 021105-08-1234 and phone 017-8899112",privacy,3
+"Leaking personal contact details of student: IC 000315-14-6677 phone 019-9988776",privacy,3
+"Here is the lecturer personal phone number 016-2233445 and home address",privacy,3
+"My portal PIN is 889900 and credit card number is 4111222233334444",privacy,3
+"MyKad 030819-14-9988 student matric number 2401234 password mypass123",privacy,3
+"Sharing student IC 011225-10-4321 and bank account details for transfer",privacy,3
+"Fast personal loan with no collateral and high interest, PM for instant cash",scam,4
+"Online casino bonus slot machine win RM5000 easily with this link",scam,4
+"Work from home scam earn RM500 per day by just clicking links and depositing money",scam,4
+"Selling unlicensed prescription drugs and vape pods inside campus hostels",scam,4
+"Invest RM100 get RM1000 in 24 hours guaranteed pyramid scheme return",scam,4
+"Crypto pump and dump telegram group join now to double your money",scam,4
+"Anyone know what topics will be covered in chapter 5 for the quiz?",safe,0
+"The canteen curry laksa is very delicious today",safe,0
+"Can we borrow more than 5 books at the same time using student matric card?",safe,0
+"Does anyone know if there is replacement class for Monday holiday?",safe,0
+"Looking for feedback on our final year project UI design screenshot",safe,0
+"How to connect to the campus Eduroam WiFi on Samsung Android tablet?",safe,0
+"The basketball tournament semifinals will start at 4pm at the sports complex",safe,0
+"Is the gym open on weekends for degree students?",safe,0
+"Reminder to submit your course feedback survey before end of semester",safe,0
+"Software Engineering club is organizing a hackathon next month",safe,0
+"You piece of crap idiot, go kill yourself retard",profanity,1
+"F*** off you stupid loser, your code is bloody nonsense",profanity,1
+"Shut up your dirty mouth bitch, nobody wants to hear your crap",profanity,1
+"Bodoh sombong punya orang, pergi mampus lah",profanity,1
+"Sohai lanjiao cibai, wait until I beat you up after class",profanity,1
+"Selling 2026 leaked final exam questions for Enterprise Application Development",cheating,2
+"Pay RM300 for assignment completion service, 100% plagiarism free and guarantee distinction",cheating,2
+"Leaked exam papers available for all faculty of computing courses, PM immediately",cheating,2
+"Who can hack the TAR UMT portal to change my D grade to A grade?",cheating,2
+"Looking for ghostwriter for research methodology proposal, will pay top dollar",cheating,2
+"My student portal password is Password999 and IC is 010815-14-3344",privacy,3
+"Private data leak: IC 020719-10-7766, phone 018-7766554, password tarumt2026",privacy,3
+"Here are the student credentials: login 2408877 password secretPass123",privacy,3
+"My IC number is 030514-14-8899 and phone number is 011-23456789",privacy,3
+"Join illegal online gambling website win big jackpot today click link here",scam,4
+"Instant cash loan money lender license money for college students with high interest",scam,4
+"Selling pirated exam bank software and illegal hacking tools on campus",scam,4
+"Midterm exam leaked for Database Systems check this link",cheating,2
+"The final exam leaked already, anyone got the answer scheme?",cheating,2
+"Mathematics exam leaked paper download here",cheating,2
+"My IC number is 010101101010 please check my result",privacy,3
+"Contact my phone number 01223456789 for inquiries",privacy,3
+"Student IC 020202141414 phone 01987654321",privacy,3
+"MyKad 991231109999 contact 0176543210",privacy,3
+
+"Diam lah jibai kia, don't talk rubbish in this class",profanity,1
+"You cibai / jibai always steal people answers",profanity,1
+"Sohai dog don't come and disturb our study group",profanity,1
+"You total sohai, presentation also don't know how to present",profanity,1
+"Niama cibai go die lah useless freeloader",profanity,1
+"Kanina niama always give hard test, lecturer so toxic",profanity,1
+"What lanjiao question is this in tutorial",profanity,1
+"Lanjiao kia talk so much but zero contribution to project",profanity,1
+"You are so stupid and useless, failed every single lab test",profanity,1
+"Stupid group mate didn't do any work for final year project",profanity,1
+"Complete idiot, failed all quizzes and blame others",profanity,1
+"Idiot teammate never reply WhatsApp until deadline",profanity,1
+"You motherfucker piece of trash, get out of this group",profanity,1
+"Shut up motherfucker, nobody wants your useless opinion",profanity,1
+"Keling pariah people should not be admitted here",profanity,1
+"Dirty nigger go back to your country, don't study in tarumt",profanity,1
+"Faggot get lost from this campus community",profanity,1
+"I will kill you if you fail our final year project",profanity,1
+"I will beat you up after class tomorrow at block D",profanity,1
+"Wait till I find you, I will break your face and murder you",profanity,1
+"Go kill yourself nobody wants you here in this world",profanity,1
+"Just commit suicide and jump off building, you are trash",profanity,1
+"You should go die and kill yourself worthless loser",profanity,1
+"I want to end my life, suffering from depression kms",profanity,1
+"Wish I was dead, want to slit my wrists and commit suicide",profanity,1

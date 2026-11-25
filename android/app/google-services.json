@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "602848153484",
+    "project_id": "tarumt-fyp-firebase",
+    "storage_bucket": "tarumt-fyp-firebase.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:602848153484:android:74d09fd7ff3b3037b190a9",
+        "android_client_info": {
+          "package_name": "tarc.edu.my.tarumt_portal_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDijVj2Ulo8TcAhgIOYlGvOa8byxvA4dzM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
