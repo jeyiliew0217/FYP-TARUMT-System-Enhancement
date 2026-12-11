@@ -977,32 +977,30 @@ class ApiService {
     return [];
   }
 
-  /// Get full details for a specific replacement request by request_id
+  /// Get full details for a specific replacement request by request_id (includes document_data)
   static Future<Map<String, dynamic>?> getReplacementRequestDetail(String requestId) async {
     try {
       final uri = Uri.parse('$baseUrl/api/replacement_requests.php').replace(
-        queryParameters: {'request_id': requestId},
+        queryParameters: {'request_id': requestId, 'include_doc': '1'},
       );
-      final response = await http.get(uri);
+      final response = await http.get(uri).timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final list = data['data'] as List<dynamic>? ?? [];
-        if (list.isNotEmpty) {
+        for (final item in list) {
+          if (item is Map<String, dynamic> &&
+              (item['request_id'] ?? item['id'] ?? '').toString().toUpperCase() ==
+                  requestId.toUpperCase()) {
+            return item;
+          }
+        }
+        if (list.length == 1 && list.first is Map<String, dynamic>) {
           return list.first as Map<String, dynamic>;
         }
       }
     } catch (e) {
       debugPrint('Error fetching replacement detail by request_id: $e');
     }
-    // Fallback search across all replacement requests
-    try {
-      final all = await getReplacementRequests();
-      for (final r in all) {
-        if ((r['request_id'] ?? r['id'] ?? '').toString().toUpperCase() == requestId.toUpperCase()) {
-          return r as Map<String, dynamic>;
-        }
-      }
-    } catch (_) {}
     return null;
   }
 
@@ -1373,6 +1371,27 @@ class ApiService {
       debugPrint('Error fetching student leave applications: $e');
     }
     return [];
+  }
+
+  /// Fetch single leave application detail (including full base64 document_data) from MySQL RDS
+  static Future<Map<String, dynamic>?> getLeaveApplicationDetail({
+    required String applicationId,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/api/leave_application.php').replace(
+        queryParameters: {'application_id': applicationId},
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['data'] is Map<String, dynamic>) {
+          return decoded['data'] as Map<String, dynamic>;
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching leave application detail ($applicationId): $e');
+    }
+    return null;
   }
 
   /// Submit a new leave application (stored in MySQL database table leave_applications)

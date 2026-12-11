@@ -45,6 +45,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
 
   // Leave Applications state for student
   List<LeaveApplication> _leaveApplications = [];
+  final Map<String, String> _leaveDocumentDataCache = {};
   bool _isLoadingLeaves = false;
   String _leaveFilterStatus = 'All'; // 'All', 'Pending', 'Approved', 'Rejected'
   StreamSubscription<List<LeaveApplication>>? _leaveSubscription;
@@ -80,6 +81,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
         final parsed = raw
             .map((item) => LeaveApplication.fromJson(item as Map<String, dynamic>))
             .toList();
+        for (final l in parsed) {
+          if (l.documentData != null && l.documentData!.trim().isNotEmpty) {
+            _leaveDocumentDataCache[l.id] = l.documentData!.trim();
+          }
+        }
         setState(() {
           _leaveApplications = parsed;
           _isLoadingLeaves = false;
@@ -177,14 +183,15 @@ class _TimetableScreenState extends State<TimetableScreen> {
         lower.endsWith('.bmp');
   }
 
-  Uint8List? _getImageBytes(ReplacementApplication rep) {
-    if (rep.documentData == null || rep.documentData!.trim().isEmpty) return null;
+  Uint8List? _decodeBase64Bytes(String? rawData) {
+    if (rawData == null || rawData.trim().isEmpty) return null;
     try {
-      var raw = rep.documentData!.trim();
+      var raw = rawData.trim();
       if (raw.contains(',')) {
         raw = raw.split(',').last;
       }
       raw = raw.replaceAll(RegExp(r'\s+'), '');
+      if (raw.isEmpty) return null;
       return base64Decode(base64.normalize(raw));
     } catch (e) {
       debugPrint('Base64 decode error: $e');
@@ -192,17 +199,139 @@ class _TimetableScreenState extends State<TimetableScreen> {
     }
   }
 
-  String? _getImageNetworkUrl(ReplacementApplication rep) {
+  Uint8List? _getImageBytes(ReplacementApplication rep) {
+    return _decodeBase64Bytes(rep.documentData);
+  }
+
+  String? _getDocumentNetworkUrl(ReplacementApplication rep) {
     String? path = rep.documentUrl?.trim();
     if (path == null || path.isEmpty) {
-      if (rep.fileName != null && rep.fileName!.trim().isNotEmpty) {
-        final safeName = rep.fileName!.replaceAll(RegExp(r'[^a-zA-Z0-9_\.-]'), '_');
+      final rawFile = (rep.fileName != null && rep.fileName!.trim().isNotEmpty)
+          ? rep.fileName!.trim()
+          : (rep.pdfDocument != null && rep.pdfDocument!.trim().isNotEmpty
+              ? rep.pdfDocument!.trim()
+              : null);
+      if (rawFile != null && rep.id.trim().isNotEmpty) {
+        final safeName = rawFile.replaceAll(RegExp(r'[^a-zA-Z0-9_\.-]'), '_');
         path = 'uploads/documents/${rep.id}_$safeName';
       }
     }
     if (path == null || path.isEmpty) return null;
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
-    return '${ApiService.baseUrl}/$path';
+    final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+    return '${ApiService.baseUrl}/$cleanPath';
+  }
+
+  Future<({Uint8List? bytes, String? url})> _resolveReplacementDocumentSource(
+    ReplacementApplication rep,
+  ) async {
+    Uint8List? bytes = _getImageBytes(rep);
+    String? docUrl = _getDocumentNetworkUrl(rep);
+
+    if (bytes == null && rep.id.trim().isNotEmpty) {
+      final detail = await ApiService.getReplacementRequestDetail(rep.id);
+      if (detail != null) {
+        final fetchedData = detail['document_data']?.toString();
+        bytes = _decodeBase64Bytes(fetchedData);
+        final fetchedUrl = detail['document_url']?.toString().trim();
+        if (fetchedUrl != null && fetchedUrl.isNotEmpty) {
+          docUrl = fetchedUrl.startsWith('http')
+              ? fetchedUrl
+              : '${ApiService.baseUrl}/${fetchedUrl.startsWith('/') ? fetchedUrl.substring(1) : fetchedUrl}';
+        }
+      }
+    }
+    return (bytes: bytes, url: docUrl);
+  }
+
+  Future<void> _openReplacementDocument(ReplacementApplication rep) async {
+    final fileName = rep.fileName ?? rep.pdfDocument ?? 'Supporting_Document.pdf';
+    Uint8List? bytes = _getImageBytes(rep);
+    String? docUrl = _getDocumentNetworkUrl(rep);
+
+    bool opened = await openPdfDocument(
+      bytes: bytes,
+      documentUrl: docUrl,
+      fileName: fileName,
+      baseUrl: ApiService.baseUrl,
+    );
+
+    if (!opened) {
+      final resolved = await _resolveReplacementDocumentSource(rep);
+      bytes = resolved.bytes;
+      docUrl = resolved.url;
+      opened = await openPdfDocument(
+        bytes: bytes,
+        documentUrl: docUrl,
+        fileName: fileName,
+        baseUrl: ApiService.baseUrl,
+      );
+    }
+
+    if (!opened && docUrl != null && docUrl.isNotEmpty) {
+      try {
+        final uri = Uri.parse(docUrl);
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('launchUrl fallback error: $e');
+      }
+    }
+
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFDC2626),
+          content: Text('Unable to open $fileName. Please try downloading it instead.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _downloadReplacementDocument(ReplacementApplication rep) async {
+    final fileName = rep.fileName ?? rep.pdfDocument ?? 'Supporting_Document.pdf';
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF0F1F3D),
+          content: Text('Downloading $fileName...'),
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    }
+
+    Uint8List? bytes = _getImageBytes(rep);
+    String? docUrl = _getDocumentNetworkUrl(rep);
+
+    bool success = await downloadPdfDocument(
+      bytes: bytes,
+      documentUrl: docUrl,
+      fileName: fileName,
+      baseUrl: ApiService.baseUrl,
+    );
+
+    if (!success) {
+      final resolved = await _resolveReplacementDocumentSource(rep);
+      success = await downloadPdfDocument(
+        bytes: resolved.bytes,
+        documentUrl: resolved.url,
+        fileName: fileName,
+        baseUrl: ApiService.baseUrl,
+      );
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: success ? const Color(0xFF166534) : const Color(0xFFDC2626),
+          content: Text(
+            success
+                ? 'Saved $fileName to Downloads.'
+                : 'Could not download $fileName. File not found on server.',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   Widget _buildImageWidget(
@@ -223,7 +352,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
       );
     }
 
-    final netUrl = _getImageNetworkUrl(rep);
+    final netUrl = _getDocumentNetworkUrl(rep);
     if (netUrl != null) {
       return Image.network(
         netUrl,
@@ -360,7 +489,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // If it's an image: render the actual image!
+                // If it's an image: render the actual image with pinch-to-zoom & action buttons
                 if (isImage) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
@@ -368,12 +497,48 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       width: double.infinity,
                       constraints: const BoxConstraints(maxHeight: 320),
                       color: const Color(0xFFF1F5F9),
-                      child: _buildImageWidget(
-                        rep,
-                        fit: BoxFit.contain,
-                        isThumbnail: false,
+                      child: InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 4.0,
+                        child: _buildImageWidget(
+                          rep,
+                          fit: BoxFit.contain,
+                          isThumbnail: false,
+                        ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _openReplacementDocument(rep),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                          label: const Text('Open Image', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _downloadReplacementDocument(rep),
+                          icon: const Icon(Icons.download_rounded, size: 14, color: Color(0xFF166534)),
+                          label: const Text('Download', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF166534))),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFBBF7D0)),
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                 ],
@@ -426,30 +591,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           children: [
                             Expanded(
                               child: ElevatedButton.icon(
-                                onPressed: () async {
-                                  final bytes = _getImageBytes(rep);
-                                  final docUrl = rep.documentUrl;
-                                  bool opened = false;
-                                  if (docUrl != null && docUrl.isNotEmpty) {
-                                    try {
-                                      final fullUrl = docUrl.startsWith('http') ? docUrl : '${ApiService.baseUrl}/$docUrl';
-                                      final uri = Uri.parse(fullUrl);
-                                      if (await canLaunchUrl(uri)) {
-                                        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                      }
-                                    } catch (_) {}
-                                  }
-                                  if (!opened) {
-                                    await openPdfDocument(
-                                      bytes: bytes,
-                                      documentUrl: rep.documentUrl,
-                                      fileName: fileName,
-                                      baseUrl: ApiService.baseUrl,
-                                    );
-                                  }
-                                },
+                                onPressed: () => _openReplacementDocument(rep),
                                 icon: const Icon(Icons.open_in_new_rounded, size: 14),
-                                label: const Text('Open in Browser', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                label: const Text('Open PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFDC2626),
                                   foregroundColor: Colors.white,
@@ -461,22 +605,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () {
-                                  final bytes = _getImageBytes(rep);
-                                  downloadPdfDocument(
-                                    bytes: bytes,
-                                    documentUrl: rep.documentUrl,
-                                    fileName: fileName,
-                                    baseUrl: ApiService.baseUrl,
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      backgroundColor: const Color(0xFF166534),
-                                      content: Text('Downloading $fileName...'),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                },
+                                onPressed: () => _downloadReplacementDocument(rep),
                                 icon: const Icon(Icons.download_rounded, size: 14, color: Color(0xFF991B1B)),
                                 label: const Text('Download PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF991B1B))),
                                 style: OutlinedButton.styleFrom(
@@ -684,8 +813,36 @@ class _TimetableScreenState extends State<TimetableScreen> {
       studentId: widget.user.id,
     ).listen((leaves) {
       if (mounted) {
+        final existingById = {for (final l in _leaveApplications) l.id: l};
+        final merged = leaves.map((l) {
+          final hasIncomingData = l.documentData != null && l.documentData!.trim().isNotEmpty;
+          if (hasIncomingData) {
+            _leaveDocumentDataCache[l.id] = l.documentData!.trim();
+            return l;
+          }
+          final cachedData = _leaveDocumentDataCache[l.id] ?? existingById[l.id]?.documentData;
+          if (cachedData != null && cachedData.trim().isNotEmpty) {
+            return LeaveApplication(
+              id: l.id,
+              studentId: l.studentId,
+              studentName: l.studentName,
+              startDate: l.startDate,
+              endDate: l.endDate,
+              reasonCategory: l.reasonCategory,
+              reason: l.reason,
+              status: l.status,
+              supportingDocument: l.supportingDocument,
+              documentData: cachedData,
+              adminRemarks: l.adminRemarks,
+              createdAt: l.createdAt,
+              updatedAt: l.updatedAt,
+            );
+          }
+          return l;
+        }).toList();
+
         setState(() {
-          _leaveApplications = leaves;
+          _leaveApplications = merged;
           _isLoadingLeaves = false;
         });
       }
@@ -702,10 +859,24 @@ class _TimetableScreenState extends State<TimetableScreen> {
         map[key] = r;
       } else {
         final existing = map[key]!;
-        // Prefer official request ID (REQ...) over timestamp ID, or newer status
-        if (r.id.startsWith('REQ0') && !existing.id.startsWith('REQ0')) {
-          map[key] = r;
-        }
+        // Prefer official request ID (REQ...) over timestamp ID, while preserving any documentData/documentUrl
+        final preferIncoming = r.id.startsWith('REQ0') && !existing.id.startsWith('REQ0');
+        final primary = preferIncoming ? r : existing;
+        final secondary = preferIncoming ? existing : r;
+        final mergedDocData = (primary.documentData != null && primary.documentData!.trim().isNotEmpty)
+            ? primary.documentData
+            : secondary.documentData;
+        final mergedDocUrl = (primary.documentUrl != null && primary.documentUrl!.trim().isNotEmpty)
+            ? primary.documentUrl
+            : secondary.documentUrl;
+        final mergedFileName = (primary.fileName != null && primary.fileName!.trim().isNotEmpty)
+            ? primary.fileName
+            : secondary.fileName;
+        map[key] = primary.copyWith(
+          documentData: mergedDocData,
+          documentUrl: mergedDocUrl,
+          fileName: mergedFileName,
+        );
       }
     }
     final deduped = map.values.toList();
@@ -776,8 +947,24 @@ class _TimetableScreenState extends State<TimetableScreen> {
           }).toList();
         }
 
+        final existingById = {for (final r in _replacements) r.id: r};
+        final enrichedFiltered = filtered.map((r) {
+          final existing = existingById[r.id];
+          if (existing == null) return r;
+          final mergedDocData = (r.documentData != null && r.documentData!.trim().isNotEmpty)
+              ? r.documentData
+              : existing.documentData;
+          final mergedDocUrl = (r.documentUrl != null && r.documentUrl!.trim().isNotEmpty)
+              ? r.documentUrl
+              : existing.documentUrl;
+          return r.copyWith(
+            documentData: mergedDocData,
+            documentUrl: mergedDocUrl,
+          );
+        }).toList();
+
         setState(() {
-          _replacements = _deduplicateReplacements(filtered);
+          _replacements = _deduplicateReplacements(enrichedFiltered);
         });
         final todayName = DateFormat('EEEE').format(DateTime.now());
         final todayTimetableSlots = _userTimetable[todayName] ?? [];
@@ -2952,16 +3139,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                                     children: [
                                                       Expanded(
                                                         child: ElevatedButton.icon(
-                                                          onPressed: () {
-                                                            final bytes = _getImageBytes(rep);
-                                                            openPdfDocument(
-                                                              bytes: bytes,
-                                                              documentUrl: rep.documentUrl,
-                                                              fileName: rep.fileName!,
-                                                              baseUrl: ApiService.baseUrl,
-                                                            );
-                                                            _viewSupportingDocument(rep);
-                                                          },
+                                                          onPressed: () => _openReplacementDocument(rep),
                                                           icon: const Icon(Icons.picture_as_pdf_rounded, size: 13),
                                                           label: const Text('Review PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                                                           style: ElevatedButton.styleFrom(
@@ -2975,22 +3153,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                                       const SizedBox(width: 8),
                                                       Expanded(
                                                         child: OutlinedButton.icon(
-                                                          onPressed: () {
-                                                            final bytes = _getImageBytes(rep);
-                                                            downloadPdfDocument(
-                                                              bytes: bytes,
-                                                              documentUrl: rep.documentUrl,
-                                                              fileName: rep.fileName!,
-                                                              baseUrl: ApiService.baseUrl,
-                                                            );
-                                                            ScaffoldMessenger.of(context).showSnackBar(
-                                                              SnackBar(
-                                                                backgroundColor: const Color(0xFF166534),
-                                                                content: Text('Downloading ${rep.fileName!}...'),
-                                                                duration: const Duration(seconds: 2),
-                                                              ),
-                                                            );
-                                                          },
+                                                          onPressed: () => _downloadReplacementDocument(rep),
                                                           icon: const Icon(Icons.download_rounded, size: 13, color: Color(0xFF991B1B)),
                                                           label: const Text('Download', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF991B1B))),
                                                           style: OutlinedButton.styleFrom(
@@ -4027,116 +4190,309 @@ class _TimetableScreenState extends State<TimetableScreen> {
   // STUDENT LEAVE APPLICATION HELPERS & VIEWS
   // ===========================================================================
 
-  void _viewLeaveSupportingDocument(LeaveApplication leave) {
+  Future<void> _viewLeaveSupportingDocument(LeaveApplication leave) async {
     final fileName = leave.supportingDocument ?? 'Document';
-    final hasData = leave.documentData != null && leave.documentData!.trim().isNotEmpty;
     final isImage = _isImageFile(fileName);
+    final isPdf = fileName.toLowerCase().trim().endsWith('.pdf');
 
-    Uint8List? imageBytes;
-    if (hasData && isImage) {
-      try {
-        var raw = leave.documentData!.trim();
-        if (raw.contains(',')) raw = raw.split(',').last;
-        raw = raw.replaceAll(RegExp(r'\s+'), '');
-        imageBytes = base64Decode(base64.normalize(raw));
-      } catch (e) {
-        debugPrint('Leave image decode error: $e');
-      }
-    }
+    String? rawData = (leave.documentData != null && leave.documentData!.trim().isNotEmpty)
+        ? leave.documentData!.trim()
+        : _leaveDocumentDataCache[leave.id];
 
-    showDialog(
+    bool isFetching = (rawData == null || rawData.isEmpty) && leave.id.isNotEmpty;
+    Uint8List? docBytes = _decodeBase64Bytes(rawData);
+
+    await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Row(
-          children: [
-            Icon(
-              isImage ? Icons.image_rounded : Icons.description_rounded,
-              color: const Color(0xFF2563EB),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                fileName,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                overflow: TextOverflow.ellipsis,
+      builder: (ctx) {
+        bool startedFetch = false;
+        return StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            if (isFetching && !startedFetch) {
+              startedFetch = true;
+              ApiService.getLeaveApplicationDetail(applicationId: leave.id).then((detail) {
+                final fetched = detail?['document_data']?.toString().trim();
+                if (fetched != null && fetched.isNotEmpty) {
+                  _leaveDocumentDataCache[leave.id] = fetched;
+                  rawData = fetched;
+                  docBytes = _decodeBase64Bytes(fetched);
+                }
+                if (dialogCtx.mounted) {
+                  setDialogState(() {
+                    isFetching = false;
+                  });
+                }
+              }).catchError((_) {
+                if (dialogCtx.mounted) {
+                  setDialogState(() {
+                    isFetching = false;
+                  });
+                }
+              });
+            }
+
+            final hasBytes = docBytes != null && docBytes!.isNotEmpty;
+            String fileSizeLabel = '';
+            if (hasBytes) {
+              final len = docBytes!.length;
+              fileSizeLabel = len > 1024 * 1024
+                  ? '${(len / (1024 * 1024)).toStringAsFixed(2)} MB'
+                  : '${(len / 1024).toStringAsFixed(1)} KB';
+            }
+
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              title: Row(
+                children: [
+                  Icon(
+                    isPdf
+                        ? Icons.picture_as_pdf_rounded
+                        : (isImage ? Icons.image_rounded : Icons.description_rounded),
+                    color: isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      fileName,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        content: SizedBox(
-          width: 500,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (imageBytes != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.memory(
-                    imageBytes,
-                    fit: BoxFit.contain,
-                    height: 300,
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
+              content: SizedBox(
+                width: 500,
+                child: SingleChildScrollView(
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(Icons.file_present_rounded, size: 48, color: Color(0xFF64748B)),
-                      const SizedBox(height: 10),
-                      Text(
-                        fileName,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        hasData ? 'Stored in MySQL Database (document_data)' : 'Attached document reference',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
-                      ),
+                      if (isFetching)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 36),
+                          child: Column(
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 12),
+                              Text(
+                                'Loading document from server...',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (isImage && hasBytes) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            color: const Color(0xFFF1F5F9),
+                            constraints: const BoxConstraints(maxHeight: 340),
+                            child: InteractiveViewer(
+                              minScale: 1.0,
+                              maxScale: 4.0,
+                              child: Image.memory(
+                                docBytes!,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: () async {
+                                  final ok = await openPdfDocument(
+                                    bytes: docBytes,
+                                    documentUrl: null,
+                                    fileName: fileName,
+                                    baseUrl: ApiService.baseUrl,
+                                  );
+                                  if (!ok && mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: const Color(0xFFDC2626),
+                                        content: Text('Unable to open $fileName externally.'),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                                label: const Text('Open Image', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF2563EB),
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  final ok = await downloadPdfDocument(
+                                    bytes: docBytes,
+                                    documentUrl: null,
+                                    fileName: fileName,
+                                    baseUrl: ApiService.baseUrl,
+                                  );
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: ok ? const Color(0xFF166534) : const Color(0xFFDC2626),
+                                        content: Text(ok ? 'Saved $fileName to Downloads.' : 'Failed to download $fileName.'),
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.download_rounded, size: 15),
+                                label: const Text('Download', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 10),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else if (hasBytes) ...[
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: isPdf ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isPdf ? const Color(0xFFFECDD3) : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                isPdf ? Icons.picture_as_pdf_rounded : Icons.file_present_rounded,
+                                size: 48,
+                                color: isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                fileName,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0F1F3D)),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${isPdf ? "Adobe PDF Document" : "Attached Document"}  ·  $fileSizeLabel',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () async {
+                                        final ok = await openPdfDocument(
+                                          bytes: docBytes,
+                                          documentUrl: null,
+                                          fileName: fileName,
+                                          baseUrl: ApiService.baseUrl,
+                                        );
+                                        if (!ok && mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              backgroundColor: const Color(0xFFDC2626),
+                                              content: Text('Unable to open $fileName. Try downloading it instead.'),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                                      label: Text(
+                                        isPdf ? 'Open PDF' : 'Open File',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () async {
+                                        final ok = await downloadPdfDocument(
+                                          bytes: docBytes,
+                                          documentUrl: null,
+                                          fileName: fileName,
+                                          baseUrl: ApiService.baseUrl,
+                                        );
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              backgroundColor: ok ? const Color(0xFF166534) : const Color(0xFFDC2626),
+                                              content: Text(ok ? 'Saved $fileName to Downloads.' : 'Failed to download $fileName.'),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      icon: const Icon(Icons.download_rounded, size: 15),
+                                      label: const Text('Download', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(vertical: 10),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            children: [
+                              const Icon(Icons.broken_image_outlined, size: 48, color: Color(0xFF94A3B8)),
+                              const SizedBox(height: 10),
+                              Text(
+                                fileName,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'No file content was stored in the database for this older record.',
+                                style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-
-  Future<void> _revertToPending(LeaveApplication leave) async {
-    try {
-      await FirebaseRealtimeService.updateLeaveApplicationStatus(
-        applicationId: leave.id,
-        status: 'Pending',
-        adminRemarks: '',
-      );
-
-      await _fetchLeaveApplications();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF0F1F3D),
-            content: Text('Leave application ${leave.id} reset to Pending.'),
-          ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          },
         );
-      }
-    } catch (e) {
-      debugPrint('Error reverting leave status: $e');
-    }
+      },
+    );
   }
 
   Future<void> _confirmCancelLeaveApplication(LeaveApplication leave) async {
@@ -5727,12 +6083,12 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       ),
                     ],
 
-                    // Action Buttons Row
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (isPending) ...[
+                    // Action Buttons Row (only for Pending leave applications)
+                    if (isPending) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
                           OutlinedButton.icon(
                             onPressed: () => _confirmCancelLeaveApplication(leave),
                             icon: const Icon(Icons.cancel_outlined,
@@ -5754,26 +6110,9 @@ class _TimetableScreenState extends State<TimetableScreen> {
                                   borderRadius: BorderRadius.circular(6)),
                             ),
                           ),
-                        ] else if (isApproved) ...[
-                          OutlinedButton.icon(
-                            onPressed: () => _revertToPending(leave),
-                            icon: const Icon(Icons.undo_rounded, size: 14),
-                            label: const Text(
-                              'Revert to Pending (Test)',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF64748B),
-                              side: const BorderSide(color: Color(0xFFCBD5E1)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6)),
-                            ),
-                          ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),

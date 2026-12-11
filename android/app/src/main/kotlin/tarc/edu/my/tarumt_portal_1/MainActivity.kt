@@ -67,6 +67,10 @@ class MainActivity : FlutterActivity() {
 
                     try {
                         val file = File(filePath)
+                        if (!file.exists() || file.length() == 0L) {
+                            result.error("FILE_NOT_FOUND", "File does not exist or is empty", null)
+                            return@setMethodCallHandler
+                        }
                         val uri = FileProvider.getUriForFile(
                             this,
                             "${applicationContext.packageName}.fileprovider",
@@ -74,6 +78,7 @@ class MainActivity : FlutterActivity() {
                         )
                         val intent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(uri, mimeType)
+                            clipData = android.content.ClipData.newRawUri("", uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
@@ -98,6 +103,7 @@ class MainActivity : FlutterActivity() {
                         }
 
                         val chooser = Intent.createChooser(intent, "Open with").apply {
+                            clipData = android.content.ClipData.newRawUri("", uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }

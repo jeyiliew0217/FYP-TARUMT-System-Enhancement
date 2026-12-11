@@ -1,11 +1,13 @@
 import 'dart:typed_data';
 
-Future<void> openPdfDocument({
+Future<bool> openPdfDocument({
   required Uint8List? bytes,
   required String? documentUrl,
   required String fileName,
   required String baseUrl,
-}) async {}
+}) async {
+  return false;
+}
 
 Future<bool> downloadPdfDocument({
   required Uint8List? bytes,

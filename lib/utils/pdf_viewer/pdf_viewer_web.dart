@@ -2,22 +2,30 @@
 import 'dart:html' as html;
 import 'dart:typed_data';
 
-Future<void> openPdfDocument({
+Future<bool> openPdfDocument({
   required Uint8List? bytes,
   required String? documentUrl,
   required String fileName,
   required String baseUrl,
 }) async {
   if (bytes != null && bytes.isNotEmpty) {
-    final blob = html.Blob([bytes], 'application/pdf');
+    final lower = fileName.toLowerCase();
+    final mime = lower.endsWith('.png')
+        ? 'image/png'
+        : (lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+            ? 'image/jpeg'
+            : (lower.endsWith('.ics') ? 'text/calendar' : 'application/pdf'));
+    final blob = html.Blob([bytes], mime);
     final url = html.Url.createObjectUrlFromBlob(blob);
     html.window.open(url, '_blank');
-    return;
+    return true;
   }
   if (documentUrl != null && documentUrl.isNotEmpty) {
     final fullUrl = documentUrl.startsWith('http') ? documentUrl : '$baseUrl/$documentUrl';
     html.window.open(fullUrl, '_blank');
+    return true;
   }
+  return false;
 }
 
 Future<bool> downloadPdfDocument({
